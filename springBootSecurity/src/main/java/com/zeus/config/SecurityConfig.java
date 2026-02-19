@@ -1,15 +1,19 @@
 package com.zeus.config;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 
 import com.zeus.common.security.CustomAccessDeniedHandler;
+import com.zeus.common.security.CustomLoginSuccessHandler;
 
 import jakarta.servlet.DispatcherType;
 import lombok.extern.slf4j.Slf4j;
@@ -44,23 +48,45 @@ public class SecurityConfig {
 		// 4. 기본폼 로그인 활성화
 		// httpSecurity.formLogin(Customizer.withDefaults());
 		httpSecurity.formLogin(form -> form.loginPage("/login") // 커스텀 로그인 페이지 URL
-				.permitAll() // 로그인 페이지는 누구나 접근 가능해야 함
+				.loginProcessingUrl("/login") // 로그인 폼 Action URL (Security가 낚아챔)
+				// .defaultSuccessUrl("/board/list") // 성공시 기본 화면 설정
+				.successHandler(createAuthenticationSuccessHandler()).permitAll() // 로그인 페이지는 누구나 접근 가능해야 함
 		);
 
+		// 5. 로그아웃 설정 수정
+		httpSecurity.logout(logout -> logout.logoutUrl("/logout") // 로그아웃을 처리할 URL (기본값: /logout)
+				.logoutSuccessUrl("/login") // 로그아웃 성공 시 이동할 페이지
+				.invalidateHttpSession(true) // HTTP 세션 무효화 (기본값: true)
+				.deleteCookies("JSESSIONID", "remember-me") // 로그아웃 시 관련 쿠키 삭제
+				.permitAll() // 로그아웃 요청은 누구나 접근 가능해야 함
+		);
 		return httpSecurity.build();
 	}
 
-	@Autowired
-	protected void configure(AuthenticationManagerBuilder auth) throws Exception {
-		// 지정된 아이디와 패스워드로 로그인이 가능하도록 설정한다.
-		auth.inMemoryAuthentication().withUser("member").password("{noop}1234").roles("MEMBER");
+	@Bean
+    public UserDetailsService userDetailsService() {
+        UserDetails member = User.withUsername("member")
+                .password("{noop}1234") // {noop}은 암호화 안 함을 의미
+                .roles("MEMBER")
+                .build();
 
-		auth.inMemoryAuthentication().withUser("admin").password("{noop}1234").roles("ADMIN", "MEMBER");
-	}
+        UserDetails admin = User.withUsername("admin")
+                .password("{noop}1234")
+                .roles("ADMIN", "MEMBER")
+                .build();
+
+        return new InMemoryUserDetailsManager(member, admin);
+    }
 
 	// 3. 접근거부시 예외처리 설정을 클래스로 이동한다.
 	@Bean
 	public AccessDeniedHandler createAccessDeniedHandler() {
 		return new CustomAccessDeniedHandler();
+	}
+
+	// CustomLoginSuccessHandler를 빈으로 등록한다.
+	@Bean
+	public AuthenticationSuccessHandler createAuthenticationSuccessHandler() {
+		return new CustomLoginSuccessHandler();
 	}
 }

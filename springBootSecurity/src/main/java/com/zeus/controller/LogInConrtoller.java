@@ -2,14 +2,14 @@ package com.zeus.controller;
 
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
 
 import lombok.extern.slf4j.Slf4j;
 
 @Controller
 @Slf4j
 public class LogInConrtoller {
-	@GetMapping("/login")
+	@RequestMapping("/login")
 	public String loginForm(String error, String logout, Model model) {
 		log.info("error: " + error);
 		log.info("logout: " + logout);
@@ -20,5 +20,11 @@ public class LogInConrtoller {
 			model.addAttribute("logout", "로그아웃!!!");
 		}
 		return "loginForm";
+	}
+
+	@RequestMapping("/logout")
+	public String logoutForm() {
+		log.info("logoutForm");
+		return "logoutForm";
 	}
 }
